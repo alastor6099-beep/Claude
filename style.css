@@ -48,3 +48,7 @@ dialog small{display:block;color:var(--dim);font-size:12px;margin-top:4px}
 footer{background:linear-gradient(#070c16,#04070e)}
 .brand{text-shadow:0 0 12px #38d9ff88}
 .bar{gap:16px;padding:6px 8px}
+
+#modelList{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#modelMsg{color:var(--cyan);font-size:13px}
+#listModels{margin-top:10px;width:100%;border-color:var(--cyan);color:var(--cyan)}

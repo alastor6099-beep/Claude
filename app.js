@@ -479,16 +479,22 @@ if (!SR) addMsg('err', 'This browser has no speech recognition. Typing still wor
 if (cfg.wake) addMsg('note', 'Wake word is on. Tap anywhere (the orb) once to let the browser start the microphone.');
 
 $('listModels').onclick = async () => {
-  const key = $('geminiKey').value.trim(), msg = $('modelMsg');
-  if (!key) { msg.textContent = 'Paste your Gemini key first.'; return; }
-  msg.textContent = 'Checking…';
+  const key = $('geminiKey').value.trim(), msg = $('modelMsg'), box = $('modelList');
+  box.textContent = '';
+  if (!key) { msg.textContent = 'Paste your Gemini key above first.'; return; }
+  msg.textContent = 'Checking your key…';
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
-    if (!r.ok) throw new Error(r.status);
-    const names = (await r.json()).models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace('models/', '')).filter(n => /flash/.test(n) && !/image|tts|live|audio|embed|robotics|computer/.test(n));
-    const dl = $('gmodels'); dl.textContent = '';
-    names.forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
-    msg.textContent = names.length ? 'Tap the model box and pick one. Found: ' + names.slice(0, 12).join(', ') : 'No Flash models found.';
-  } catch (e) { msg.textContent = 'Could not load models (' + e.message + '). Check the key.'; }
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch {} throw new Error(r.status + ' ' + t); }
+    const data = await r.json();
+    const names = (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace('models/', '')).filter(n => /flash|lite/.test(n) && !/image|tts|live|audio|embed|robotics|computer/.test(n));
+    if (!names.length) { msg.textContent = 'Your key works, but no Flash models were listed.'; return; }
+    msg.textContent = 'Your key works. Tap a model to use it, then tap Save:';
+    names.slice(0, 20).forEach(n => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.className = 'chip';
+      b.onclick = () => { $('geminiModel').value = n; msg.textContent = 'Selected ' + n + '. Now tap Save.'; };
+      box.appendChild(b);
+    });
+  } catch (e) { msg.textContent = 'Failed: ' + (e.name === 'TimeoutError' ? 'no answer from Google' : e.message); }
 };
