@@ -97,6 +97,7 @@ function speak(text) {
     parts.forEach(p => {
       const u = new SpeechSynthesisUtterance(p.trim());
       if (voice) { u.voice = voice; u.lang = voice.lang; }
+      u.pitch = 0.8; u.rate = 0.95; // lower and slower: calmer, butler-like delivery
       u.onend = u.onerror = () => { if (--left === 0) resolve(); };
       speech.speak(u);
     });
