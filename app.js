@@ -463,3 +463,18 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 updateWakeBtn(); renderHistory(); renderTimers();
 if (!SR) addMsg('err', 'This browser has no speech recognition. Typing still works. For voice use Chrome (Android) or Safari (iOS).');
 if (cfg.wake) addMsg('note', 'Wake word is on. Tap anywhere (the orb) once to let the browser start the microphone.');
+
+$('listModels').onclick = async () => {
+  const key = $('geminiKey').value.trim(), msg = $('modelMsg');
+  if (!key) { msg.textContent = 'Paste your Gemini key first.'; return; }
+  msg.textContent = 'Checking…';
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    if (!r.ok) throw new Error(r.status);
+    const names = (await r.json()).models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace('models/', '')).filter(n => /flash/.test(n) && !/image|tts|live|audio|embed|robotics|computer/.test(n));
+    const dl = $('gmodels'); dl.textContent = '';
+    names.forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+    msg.textContent = names.length ? 'Tap the model box and pick one. Found: ' + names.slice(0, 12).join(', ') : 'No Flash models found.';
+  } catch (e) { msg.textContent = 'Could not load models (' + e.message + '). Check the key.'; }
+};
