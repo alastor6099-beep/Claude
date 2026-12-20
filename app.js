@@ -341,7 +341,8 @@ async function callGemini() {
     r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.geminiKey },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents: history, tools: [{ functionDeclarations: decls }] })
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents: history, tools: [{ functionDeclarations: decls }] }),
+      signal: AbortSignal.timeout(25000)
     });
     if ((r.status !== 503 && r.status !== 429) || attempt === 3) break;
     setStatus('Google is busy, retrying…');
@@ -413,7 +414,7 @@ async function submit(text) {
     await speak(reply);
   } catch (e) {
     history.length = before; store.set(histKey(), history); // drop the failed turn so history stays valid
-    addMsg('err', 'Error: ' + e.message);
+    addMsg('err', 'Error: ' + (e.name === 'TimeoutError' ? 'Google took too long to answer. Try again or pick another model.' : e.message));
   }
   busy = false; backToIdle();
 }
