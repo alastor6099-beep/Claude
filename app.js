@@ -133,7 +133,8 @@ function listen(newMode) {
       const cmd = finalText.slice(m.index + m[0].length).trim();
       if (cmd.length > 1) submit(cmd); else { chime(1100); listen('command'); }
     } else if (mode === 'command') {
-      submit(finalText);
+      const cleaned = finalText.replace(wakeRe(), '').trim();   // ignore a repeated wake word
+      if (cleaned.length > 1) submit(cleaned);
     }
   };
   rec.onerror = e => {
@@ -330,11 +331,17 @@ async function callGemini() {
     return d;
   });
   const model = cfg.geminiModel || 'gemini-3.5-flash';
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.geminiKey },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents: history, tools: [{ functionDeclarations: decls }] })
-  });
+  let r;
+  for (let attempt = 0; attempt < 4; attempt++) { // retry when Google is busy (503) or rate-limiting briefly (429)
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.geminiKey },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents: history, tools: [{ functionDeclarations: decls }] })
+    });
+    if ((r.status !== 503 && r.status !== 429) || attempt === 3) break;
+    setStatus('Google is busy, retrying…');
+    await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
+  }
   if (!r.ok) {
     let msg = r.status + ''; try { msg += ' ' + (await r.json()).error.message; } catch {}
     throw new Error(msg);
