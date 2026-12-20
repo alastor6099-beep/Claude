@@ -521,10 +521,14 @@ $('listModels').onclick = async () => {
     const names = (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
       .map(m => m.name.replace('models/', '')).filter(n => /flash|lite/.test(n) && !/image|tts|live|audio|embed|robotics|computer/.test(n));
     if (!names.length) { msg.textContent = 'Your key works, but no Flash models were listed.'; return; }
-    msg.textContent = 'Your key works. Tap a model to use it, then tap Save:';
+    const ver = n => (n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1] * 1;
+    const rank = n => (/latest/.test(n) ? 0 : 1) + (/lite/.test(n) ? 10 : 0) + (/preview|exp|thinking/.test(n) ? 5 : 0);
+    const best = names.slice().sort((x, y) => rank(x) - rank(y) || ver(y) - ver(x))[0];
+    $('geminiModel').value = best; cfg.geminiModel = best; saveCfg();
+    msg.textContent = 'Your key works. Picked and saved ' + best + '. Not happy with it? Tap another:';
     names.slice(0, 20).forEach(n => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.className = 'chip';
-      b.onclick = () => { $('geminiModel').value = n; msg.textContent = 'Selected ' + n + '. Now tap Save.'; };
+      b.onclick = () => { $('geminiModel').value = n; cfg.geminiModel = n; saveCfg(); msg.textContent = 'Saved ' + n + '.'; };
       box.appendChild(b);
     });
   } catch (e) { msg.textContent = 'Failed: ' + (e.name === 'TimeoutError' ? 'no answer from Google' : e.message); }
