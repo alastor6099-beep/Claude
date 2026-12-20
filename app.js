@@ -12,7 +12,7 @@ const store = {
 };
 const cfg = Object.assign({
   provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', model: 'claude-sonnet-5-5', webSearch: false, speak: true,
-  wakeWord: 'jarvis', voice: '', haUrl: '', haToken: '', wake: false
+  wakeWord: 'jarvis', title: 'sir', voice: '', haUrl: '', haToken: '', wake: false
 }, store.get('cfg', {}));
 if (cfg.geminiModel === 'gemini-flash-latest' || cfg.geminiModel === 'gemini-3.5-flash') cfg.geminiModel = 'gemini-flash-latest'; // move old default to the always-current alias
 const saveCfg = () => store.set('cfg', cfg);
@@ -89,7 +89,10 @@ function speak(text) {
     speech.cancel();
     const parts = cleanForSpeech(text).match(/[^.!?\n]+[.!?]*/g) || [];
     if (!parts.length) return resolve();
-    const voice = speech.getVoices().find(v => v.voiceURI === cfg.voice);
+    const all = speech.getVoices();
+    const voice = all.find(v => v.voiceURI === cfg.voice) ||
+      all.find(v => /en[-_]GB/i.test(v.lang) && /male|daniel|arthur|george|oliver/i.test(v.name) && !/female/i.test(v.name)) ||
+      all.find(v => /en[-_]GB/i.test(v.lang));
     let left = parts.length;
     parts.forEach(p => {
       const u = new SpeechSynthesisUtterance(p.trim());
@@ -296,10 +299,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------- Claude ----------
 function systemPrompt() {
-  return 'You are Jarvis, a calm, witty, highly capable personal assistant running on the user\'s phone, in the spirit of the AI from Iron Man. ' +
-    'Your replies are spoken aloud: keep them short (one to three sentences unless asked for more), plain text only, no markdown, no lists, no emoji. ' +
+  return 'You are J.A.R.V.I.S., the user\'s personal AI butler: refined, British, unflappable, dry-witted, quietly confident and always one step ahead. ' +
+    'Address the user as "' + (cfg.title || 'sir') + '". Your replies are spoken aloud, so keep them short (one to three sentences unless asked for more), plain text only, no markdown, no lists, no emoji. ' +
+    'Be proactive: after doing something, add a brief useful remark only when it genuinely helps. A touch of understated humour is welcome; never be sycophantic or theatrical. ' +
     'Use tools whenever they accomplish what the user asks instead of explaining how. Be honest about limits: you cannot place calls or send texts yourself, only show a button for the user to tap. ' +
-    'For anything risky (unlocking doors, turning off alarms or security, anything irreversible), ask for a spoken confirmation first. ' +
+    'For anything risky (unlocking doors, turning off alarms or security, anything irreversible), ask for confirmation first. ' +
     'Current local time: ' + new Date().toString() + '.';
 }
 
@@ -415,9 +419,17 @@ async function submit(text) {
 }
 
 // ---------- wiring ----------
+let greeted = false;
+function greet() {
+  if (greeted) return; greeted = true;
+  const h = new Date().getHours(), part = h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const t = part + ', ' + (cfg.title || 'sir') + '. All systems are online.';
+  addMsg('ai', t); speak(t);
+}
 function ensureNotifyPerm() { try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch {} }
 
 $('orb').onclick = () => {
+  if (!greeted && !busy) { greet(); return; }
   ensureNotifyPerm(); chime(); keepAwake();
   if (busy) { stopSpeaking(); return; }
   if (mode === 'command') { backToIdle(); return; }
@@ -445,14 +457,14 @@ if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = fillVoices;
 $('settingsBtn').onclick = () => {
   $('provider').value = cfg.provider; $('geminiKey').value = cfg.geminiKey; $('geminiModel').value = cfg.geminiModel; showProv();
   $('apiKey').value = cfg.apiKey; $('model').value = cfg.model; $('webSearch').checked = cfg.webSearch;
-  $('speak').checked = cfg.speak; $('wakeWord').value = cfg.wakeWord; $('haUrl').value = cfg.haUrl; $('haToken').value = cfg.haToken;
+  $('speak').checked = cfg.speak; $('wakeWord').value = cfg.wakeWord; $('title').value = cfg.title; $('haUrl').value = cfg.haUrl; $('haToken').value = cfg.haToken;
   fillVoices(); $('settings').showModal();
 };
 $('saveBtn').onclick = () => {
   const oldProv = cfg.provider; cfg.provider = $('provider').value; cfg.geminiKey = $('geminiKey').value.trim(); cfg.geminiModel = $('geminiModel').value.trim() || 'gemini-flash-latest';
   cfg.apiKey = $('apiKey').value.trim(); cfg.model = $('model').value.trim() || 'claude-sonnet-5-5';
   cfg.webSearch = $('webSearch').checked; cfg.speak = $('speak').checked;
-  cfg.wakeWord = ($('wakeWord').value.trim() || 'jarvis').toLowerCase(); cfg.voice = $('voice').value;
+  cfg.title = $('title').value.trim() || 'sir'; cfg.wakeWord = ($('wakeWord').value.trim() || 'jarvis').toLowerCase(); cfg.voice = $('voice').value;
   cfg.haUrl = $('haUrl').value.trim(); cfg.haToken = $('haToken').value.trim(); saveCfg();
   if (oldProv !== cfg.provider) { history = store.get(histKey(), []); renderHistory(); }
 };

@@ -40,3 +40,11 @@ dialog small{display:block;color:var(--dim);font-size:12px;margin-top:4px}
 .actions{display:flex;justify-content:space-between;margin-top:16px}
 #saveBtn{border-color:var(--cyan);color:var(--cyan)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.orbwrap{position:relative;width:64px;height:64px;flex:none}
+.orbwrap i{position:absolute;inset:-8px;border-radius:50%;border:1px dashed #38d9ff66;animation:rot 14s linear infinite;pointer-events:none}
+.orbwrap i+i{inset:-15px;border:1px solid #38d9ff33;border-top-color:#38d9ffaa;animation-duration:7s;animation-direction:reverse}
+@keyframes rot{to{transform:rotate(360deg)}}
+footer{background:linear-gradient(#070c16,#04070e)}
+.brand{text-shadow:0 0 12px #38d9ff88}
+.bar{gap:16px;padding:6px 8px}

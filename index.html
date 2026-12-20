@@ -29,7 +29,7 @@
   <div id="status">Tap the orb and speak</div>
   <div class="bar">
     <input id="text" type="text" placeholder="Type a message…" autocomplete="off" enterkeyhint="send">
-    <button id="orb" aria-label="Talk"><span></span></button>
+    <div class="orbwrap"><i></i><i></i><button id="orb" aria-label="Talk"><span></span></button></div>
     <button id="send" class="icon" aria-label="Send">➤</button>
   </div>
 </footer>
@@ -63,6 +63,9 @@
     </div>
     <label class="row"><input id="webSearch" type="checkbox"> Allow web search (Claude only)</label>
     <label class="row"><input id="speak" type="checkbox" checked> Speak replies</label>
+    <label>What Jarvis calls you
+      <input id="title" type="text" placeholder="sir">
+    </label>
     <label>Wake word
       <input id="wakeWord" type="text" placeholder="jarvis">
     </label>
