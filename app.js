@@ -136,7 +136,7 @@ function listen(newMode) {
       const m = finalText.match(wakeRe());
       if (!m) return;
       const cmd = finalText.slice(m.index + m[0].length).trim();
-      if (cmd.length > 1) submit(cmd); else { chime(1100); listen('command'); }
+      if (cmd.length > 1) submit(cmd); else acknowledge();
     } else if (mode === 'command') {
       const cleaned = finalText.replace(wakeRe(), '').trim();   // ignore a repeated wake word
       if (cleaned.length > 1) submit(cleaned);
@@ -158,6 +158,14 @@ function listen(newMode) {
     setOrb('listening'); setStatus('Listening…');
     cmdTimer = setTimeout(backToIdle, 10000);
   } else { setOrb(''); setStatus('Say “' + cfg.wakeWord + '”…'); }
+}
+
+const ACKS = ['Yes, TITLE?', 'At your service, TITLE.', 'I am listening, TITLE.', 'How may I help, TITLE?'];
+async function acknowledge() {
+  stopListening(); setOrb('speaking'); setStatus('Yes?');
+  const t = ACKS[Math.floor(Math.random() * ACKS.length)].replace('TITLE', cfg.title || 'sir');
+  if (cfg.speak) await speak(t); else chime(1100);
+  listen('command');   // start listening for the request once the reply has finished
 }
 
 function backToIdle() {
