@@ -52,3 +52,8 @@ footer{background:linear-gradient(#070c16,#04070e)}
 #modelList{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #modelMsg{color:var(--cyan);font-size:13px}
 #listModels{margin-top:10px;width:100%;border-color:var(--cyan);color:var(--cyan)}
+
+.skillrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+#skillList{margin:8px 0}
+#addSkill{margin-top:10px;width:100%;border-color:var(--cyan);color:var(--cyan)}
+#skillMsg{color:var(--cyan)}

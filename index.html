@@ -73,6 +73,14 @@
     <label>Voice
       <select id="voice"></select>
     </label>
+    <h3>Skills</h3>
+    <small>Teach Jarvis new abilities. Describe what it should do, and optionally add a webhook link (from Zapier, Make or IFTTT) so it can act on other apps.</small>
+    <div id="skillList"></div>
+    <label>Skill name <input id="skillName" type="text" placeholder="Good night"></label>
+    <label>What it should do <input id="skillText" type="text" placeholder="Turn off the lights, set an alarm for 6 AM, wish me well"></label>
+    <label>Webhook link (optional) <input id="skillUrl" type="url" placeholder="https://hooks.zapier.com/…"></label>
+    <button type="button" id="addSkill">Add skill</button>
+    <small id="skillMsg"></small>
     <h3>Smart home (optional)</h3>
     <label>Home Assistant URL
       <input id="haUrl" type="url" placeholder="https://xxxx.ui.nabu.casa">

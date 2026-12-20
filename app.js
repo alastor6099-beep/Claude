@@ -12,9 +12,10 @@ const store = {
 };
 const cfg = Object.assign({
   provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', model: 'claude-sonnet-5-5', webSearch: false, speak: true,
-  wakeWord: 'jarvis', title: 'sir', voice: '', haUrl: '', haToken: '', wake: false
+  wakeWord: 'jarvis', title: 'sir', skills: [], wakeAuto: false, voice: '', haUrl: '', haToken: '', wake: false
 }, store.get('cfg', {}));
 if (cfg.geminiModel === 'gemini-flash-latest' || cfg.geminiModel === 'gemini-3.5-flash') cfg.geminiModel = 'gemini-flash-latest'; // move old default to the always-current alias
+if (!cfg.wakeAuto) { cfg.wake = true; cfg.wakeAuto = true; } // one-time: turn the wake word on by default
 const saveCfg = () => store.set('cfg', cfg);
 
 const histKey = () => cfg.provider === 'gemini' ? 'hist_g' : 'hist';
@@ -197,6 +198,15 @@ const HA_TOOLS = [
     input_schema: { type: 'object', properties: { domain: { type: 'string' }, service: { type: 'string' }, entity_id: { type: 'string' }, data: { type: 'object' } }, required: ['domain', 'service'] } }
 ];
 
+const slug = n => 'skill_' + (n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'x').slice(0, 40);
+function skillTools() {
+  return (cfg.skills || []).filter(k => k.url).map(k => ({
+    name: slug(k.name),
+    description: 'Custom skill "' + k.name + '": ' + (k.text || 'runs the user\'s webhook') + '. Fires the user\'s webhook; no reply data comes back.',
+    input_schema: { type: 'object', properties: { input: { type: 'string', description: 'Optional detail to send with the request' } } }
+  }));
+}
+const allTools = () => [...TOOLS, ...((cfg.haUrl && cfg.haToken) ? HA_TOOLS : []), ...skillTools()];
 const pad = n => String(n).padStart(2, '0');
 function icsDate(s) { // local "YYYY-MM-DDTHH:MM" -> floating local time
   return s.replace(/[-:]/g, '').slice(0, 13) + '00';
@@ -255,6 +265,12 @@ async function runTool(name, a) {
       return 'Done.';
     }
   }
+  const sk = (cfg.skills || []).find(k => k.url && slug(k.name) === name);
+  if (sk) {
+    if (!/^https:\/\//i.test(sk.url)) throw new Error('Skill URL must start with https://');
+    await fetch(sk.url, { method: 'POST', mode: 'no-cors', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ skill: sk.name, input: a.input || '', time: new Date().toISOString() }) });
+    return 'Request sent to the "' + sk.name + '" webhook. The result cannot be read back, so tell the user it was sent.';
+  }
   throw new Error('Unknown tool ' + name);
 }
 
@@ -307,18 +323,24 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (cfg.wake && mode === 'idle' && !busy) listen('wake'); } });
 
 // ---------- Claude ----------
+function skillsPrompt() {
+  const ks = cfg.skills || [];
+  if (!ks.length) return '';
+  return 'The user taught you these custom skills. Follow them when the request matches: ' +
+    ks.map(k => '[' + k.name + ': ' + (k.text || '') + (k.url ? ' (use tool ' + slug(k.name) + ')' : '') + ']').join(' ') + ' ';
+}
 function systemPrompt() {
   return 'You are J.A.R.V.I.S., the user\'s personal AI butler: refined, British, unflappable, dry-witted, quietly confident and always one step ahead. ' +
     'Address the user as "' + (cfg.title || 'sir') + '". Your replies are spoken aloud, so keep them short (one to three sentences unless asked for more), plain text only, no markdown, no lists, no emoji. ' +
     'Be proactive: after doing something, add a brief useful remark only when it genuinely helps. A touch of understated humour is welcome; never be sycophantic or theatrical. ' +
     'Use tools whenever they accomplish what the user asks instead of explaining how. Be honest about limits: you cannot place calls or send texts yourself, only show a button for the user to tap. ' +
     'For anything risky (unlocking doors, turning off alarms or security, anything irreversible), ask for confirmation first. ' +
+    skillsPrompt() +
     'Current local time: ' + new Date().toString() + '.';
 }
 
 async function callClaude() {
-  const tools = [...TOOLS];
-  if (cfg.haUrl && cfg.haToken) tools.push(...HA_TOOLS);
+  const tools = allTools();
   if (cfg.webSearch) tools.push({ type: 'web_search_20250305', name: 'web_search', max_uses: 3 });
   const r = await fetch(API_URL, {
     method: 'POST',
@@ -339,7 +361,7 @@ const toGeminiSchema = o => Array.isArray(o) ? o.map(toGeminiSchema) : (o && typ
   ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toUpperCase() : toGeminiSchema(v)])) : o;
 
 async function callGemini() {
-  const decls = [...TOOLS, ...((cfg.haUrl && cfg.haToken) ? HA_TOOLS : [])].map(t => {
+  const decls = allTools().map(t => {
     const d = { name: t.name, description: t.description };
     if (Object.keys(t.input_schema.properties || {}).length) d.parameters = toGeminiSchema(t.input_schema);
     return d;
@@ -507,3 +529,28 @@ $('listModels').onclick = async () => {
     });
   } catch (e) { msg.textContent = 'Failed: ' + (e.name === 'TimeoutError' ? 'no answer from Google' : e.message); }
 };
+
+function renderSkills() {
+  const box = $('skillList'); box.textContent = '';
+  (cfg.skills || []).forEach((k, i) => {
+    const row = document.createElement('div'); row.className = 'skillrow';
+    const t = document.createElement('span'); t.textContent = k.name + (k.url ? '  🔗' : '');
+    const d = document.createElement('button'); d.type = 'button'; d.className = 'chip'; d.textContent = 'Remove';
+    d.onclick = () => { cfg.skills.splice(i, 1); saveCfg(); renderSkills(); };
+    row.append(t, d); box.appendChild(row);
+  });
+  if (!(cfg.skills || []).length) box.textContent = 'No skills yet.';
+}
+$('addSkill').onclick = () => {
+  const name = $('skillName').value.trim(), text = $('skillText').value.trim(), url = $('skillUrl').value.trim();
+  if (!name || (!text && !url)) { $('skillMsg').textContent = 'Give it a name and say what it should do.'; return; }
+  if (url && !/^https:\/\//i.test(url)) { $('skillMsg').textContent = 'Webhook link must start with https://'; return; }
+  cfg.skills = (cfg.skills || []).concat([{ name, text, url }]); saveCfg();
+  $('skillName').value = $('skillText').value = $('skillUrl').value = ''; $('skillMsg').textContent = 'Added “' + name + '”.'; renderSkills();
+};
+renderSkills();
+
+// start listening for the wake word as soon as the page allows it
+function autoWake() { if (cfg.wake && mode === 'idle' && !busy) { keepAwake(); listen('wake'); } }
+setTimeout(autoWake, 600);
+document.addEventListener('pointerdown', () => autoWake(), { once: true });
