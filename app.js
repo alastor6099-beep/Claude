@@ -11,9 +11,10 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 const cfg = Object.assign({
-  provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-3.5-flash', model: 'claude-sonnet-5-5', webSearch: false, speak: true,
+  provider: 'gemini', apiKey: '', geminiKey: '', geminiModel: 'gemini-flash-latest', model: 'claude-sonnet-5-5', webSearch: false, speak: true,
   wakeWord: 'jarvis', voice: '', haUrl: '', haToken: '', wake: false
 }, store.get('cfg', {}));
+if (cfg.geminiModel === 'gemini-flash-latest' || cfg.geminiModel === 'gemini-3.5-flash') cfg.geminiModel = 'gemini-flash-latest'; // move old default to the always-current alias
 const saveCfg = () => store.set('cfg', cfg);
 
 const histKey = () => cfg.provider === 'gemini' ? 'hist_g' : 'hist';
@@ -330,7 +331,7 @@ async function callGemini() {
     if (Object.keys(t.input_schema.properties || {}).length) d.parameters = toGeminiSchema(t.input_schema);
     return d;
   });
-  const model = cfg.geminiModel || 'gemini-3.5-flash';
+  const model = cfg.geminiModel || 'gemini-flash-latest';
   let r;
   for (let attempt = 0; attempt < 4; attempt++) { // retry when Google is busy (503) or rate-limiting briefly (429)
     r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
@@ -448,7 +449,7 @@ $('settingsBtn').onclick = () => {
   fillVoices(); $('settings').showModal();
 };
 $('saveBtn').onclick = () => {
-  const oldProv = cfg.provider; cfg.provider = $('provider').value; cfg.geminiKey = $('geminiKey').value.trim(); cfg.geminiModel = $('geminiModel').value.trim() || 'gemini-3.5-flash';
+  const oldProv = cfg.provider; cfg.provider = $('provider').value; cfg.geminiKey = $('geminiKey').value.trim(); cfg.geminiModel = $('geminiModel').value.trim() || 'gemini-flash-latest';
   cfg.apiKey = $('apiKey').value.trim(); cfg.model = $('model').value.trim() || 'claude-sonnet-5-5';
   cfg.webSearch = $('webSearch').checked; cfg.speak = $('speak').checked;
   cfg.wakeWord = ($('wakeWord').value.trim() || 'jarvis').toLowerCase(); cfg.voice = $('voice').value;
